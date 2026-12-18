@@ -236,7 +236,6 @@
                                 <th class="p-3 sm:p-4">انصراف</th>
                                 <th class="p-3 sm:p-4">الساعات</th>
                                 <th class="p-3 sm:p-4">مكافئ اليوم</th>
-                                <th class="p-3 sm:p-4 text-center no-print">حذف</th>
                             </tr>
                         </thead>
                         <tbody id="attendance-tbody" class="divide-y divide-slate-100"></tbody>
@@ -391,8 +390,8 @@
             <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-3">
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </div>
-            <h3 class="text-lg font-black text-navy-900 mb-1">تأكيد حذف السجل</h3>
-            <p class="text-sm text-slate-500 mb-5">هل أنت متأكد من حذف هذا السجل نهائياً؟</p>
+            <h3 id="confirm-title" class="text-lg font-black text-navy-900 mb-1">تأكيد الحذف</h3>
+            <p id="confirm-text" class="text-sm text-slate-500 mb-5">هل أنت متأكد من الحذف نهائياً؟</p>
             <div class="flex gap-2">
                 <button id="btn-confirm-delete" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">نعم، احذف</button>
                 <button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">إلغاء</button>
@@ -785,11 +784,6 @@
                         <td class="p-3 sm:p-4 text-rose-700 font-semibold whitespace-nowrap">${to12(log.checkOut)}</td>
                         <td class="p-3 sm:p-4 font-bold text-blue-700 whitespace-nowrap">${Number(log.hours).toFixed(2).replace(/\.00$/, '')} س</td>
                         <td class="p-3 sm:p-4 font-bold text-amber-600 whitespace-nowrap">${dayEq.toFixed(2)} يوم</td>
-                        <td class="p-3 sm:p-4 text-center no-print">
-                            <button onclick="askDeleteLog('${log.id}')" class="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="حذف السجل">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -893,25 +887,50 @@
             }
         }
 
-        function askDeleteLog(logId) {
-            state.pendingDeleteLogId = logId;
+        function askConfirm(title, text, fn) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-text').textContent = text;
             document.getElementById('modal-confirm').classList.remove('hidden');
-            document.getElementById('btn-confirm-delete').onclick = confirmDeleteLog;
+            document.getElementById('btn-confirm-delete').onclick = async () => {
+                closeModal('modal-confirm');
+                await fn();
+            };
         }
 
-        async function confirmDeleteLog() {
-            if (state.pendingDeleteLogId && currentUser) {
+        function askDeleteLog(logId) {
+            if (!adminUnlocked) return;
+            askConfirm('تأكيد حذف السجل', 'هل أنت متأكد من حذف هذا السجل نهائياً؟', async () => {
+                if (!currentUser) return;
                 try {
                     setSyncStatus('syncing', 'جاري الحذف...');
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_logs', state.pendingDeleteLogId));
-                    showToast('تم حذف السجل من السحابة.', 'info');
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_logs', logId));
+                    showToast('تم حذف السجل.', 'info');
                 } catch (err) {
-                    console.error("Delete log error:", err);
+                    console.error('Delete log error:', err);
                     showToast('حدث خطأ أثناء الحذف.', 'error');
                 }
-            }
-            state.pendingDeleteLogId = null;
-            closeModal('modal-confirm');
+            });
+        }
+
+        function askDeleteWorker(workerId) {
+            if (!adminUnlocked) return;
+            const w = state.workers.find(x => x.id === workerId);
+            if (!w) return;
+            const n = state.logs.filter(l => l.workerId === workerId).length;
+            askConfirm('حذف العامل ' + w.name, `هيتم حذف ${w.name} وكل سجلات حضوره (${n} سجل) نهائياً ومش هتقدر ترجعها.`, async () => {
+                if (!currentUser) return;
+                try {
+                    setSyncStatus('syncing', 'جاري الحذف...');
+                    const col = (name) => (id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
+                    await Promise.all(state.logs.filter(l => l.workerId === workerId).map(l => deleteDoc(col('attendance_logs')(l.id))));
+                    await deleteDoc(col('workers')(workerId));
+                    expandedWorkers.delete(workerId);
+                    showToast('تم حذف ' + w.name + ' وكل سجلاته.', 'info');
+                } catch (err) {
+                    console.error('Delete worker error:', err);
+                    showToast('حدث خطأ أثناء حذف العامل.', 'error');
+                }
+            });
         }
 
         function printReport() {
@@ -1008,6 +1027,7 @@
         }
 
         const fmtNum = n => Number(n).toFixed(2).replace(/\.00$/, '');
+        const dayName = ds => new Date(ds + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long' });
 
         function renderAdminDashboard() {
             const m = document.getElementById('admin-month-filter').value, today = getCurrentDateOffset(0);
@@ -1030,13 +1050,13 @@
                 const open = expandedWorkers.has(w.id);
 
                 const tr = document.createElement('tr'); tr.className = 'hover:bg-slate-50 transition';
-                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button></td>`;
+                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button><button onclick="askDeleteWorker('${w.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold mr-1" title="حذف العامل"><i class="fa-solid fa-trash-can"></i> حذف</button></td>`;
                 tbody.appendChild(tr);
 
                 if (open) {
                     const rows = monthLogs.map(l => {
                         const dEq = Number(l.hours || 0) / stdH;
-                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td></tr>`;
+                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(dayName(l.date))} ${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td><td class="p-2 text-center"><button onclick="askDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="حذف السجل"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
                     }).join('');
                     const dr = document.createElement('tr');
                     dr.innerHTML = `<td colspan="8" class="p-4 bg-slate-50">
@@ -1045,7 +1065,8 @@
                             <p class="font-bold text-slate-700">${fmtNum(hours)} ساعة ÷ ${stdH} ساعة/يوم = <span class="text-amber-600">${days.toFixed(2)} يوم</span> × ${wage} ج.م = <span class="text-emerald-700 text-base">${Math.round(salary).toLocaleString('en-US')} ج.م</span></p>
                             <p class="text-xs text-slate-500 mt-1">عدد أيام الحضور المسجلة: ${monthLogs.length} يوم${monthLogs.length ? ' — متوسط ' + fmtNum(hours / monthLogs.length) + ' ساعة في اليوم' : ''}</p>
                         </div>
-                        ${monthLogs.length ? `<div class="overflow-x-auto"><table class="w-full text-right text-xs sm:text-sm"><thead class="text-slate-500"><tr><th class="p-2">التاريخ</th><th class="p-2">دخول</th><th class="p-2">انصراف</th><th class="p-2">الساعات</th><th class="p-2">مكافئ اليوم</th><th class="p-2">المبلغ</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-slate-400 text-center text-sm">لا توجد سجلات لهذا الشهر.</p>'}
+                        ${w.activeCheckIn ? `<div class="bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-xl p-3 mb-3 text-sm font-bold">حاضر الآن: دخل يوم ${esc(dayName(localDateStr(new Date(w.activeCheckIn))))} ${esc(localDateStr(new Date(w.activeCheckIn)))} الساعة ${esc(date12(new Date(w.activeCheckIn)))}</div>` : ''}
+                        ${monthLogs.length ? `<div class="overflow-x-auto"><table class="w-full text-right text-xs sm:text-sm"><thead class="text-slate-500"><tr><th class="p-2">التاريخ</th><th class="p-2">دخول</th><th class="p-2">انصراف</th><th class="p-2">الساعات</th><th class="p-2">مكافئ اليوم</th><th class="p-2">المبلغ</th><th class="p-2 text-center">حذف</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-slate-400 text-center text-sm">لا توجد سجلات لهذا الشهر.</p>'}
                     </td>`;
                     tbody.appendChild(dr);
                 }
@@ -1076,6 +1097,7 @@
         window.toggleWorkerDetails = toggleWorkerDetails;
         window.openAdminWorkerEdit = openAdminWorkerEdit;
         window.saveAdminWorker = saveAdminWorker;
+        window.askDeleteWorker = askDeleteWorker;
     </script>
 </body>
 </html>
