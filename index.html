@@ -131,15 +131,10 @@
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">الرقم السري الخاص بك</label>
                         <input id="reg-password" type="password" required placeholder="اختر رقم سري سهل تتذكره" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none transition">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1.5">اليومية (ج.م)</label>
-                            <input id="reg-wage" type="number" min="1" step="1" value="300" required class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1.5">ساعات اليومية</label>
-                            <input id="reg-hours" type="number" min="1" max="24" step="0.5" value="8" required class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">ساعات اليومية</label>
+                        <input id="reg-hours" type="number" min="1" max="24" step="0.5" value="8" required class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none transition">
+                        <p class="text-xs text-slate-400 mt-1.5">اليومية (المبلغ) بيحددها المدير.</p>
                     </div>
                     <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-900 font-extrabold text-base shadow-md transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-user-check"></i>
@@ -157,7 +152,6 @@
                 <p class="text-sm text-slate-600 mt-1">
                     العامل: <strong id="print-worker-name">-</strong> |
                     الشهر: <strong id="print-month-label">-</strong> |
-                    اليومية: <strong id="print-wage">-</strong> ج.م |
                     ساعات اليومية الأساسية: <strong id="print-std-hours">-</strong> س
                 </p>
             </div>
@@ -201,9 +195,6 @@
                     <button onclick="openManualEntryModal()" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-bold transition flex items-center gap-1.5">
                         <i class="fa-solid fa-plus"></i> إضافة يوم يدوياً
                     </button>
-                    <button onclick="openSettingsModal()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-gear"></i> تعديل اليومية
-                    </button>
                     <button onclick="printReport()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-900 text-sm font-bold transition flex items-center gap-1.5">
                         <i class="fa-solid fa-print"></i> طباعة التقرير
                     </button>
@@ -211,7 +202,7 @@
             </div>
 
             <!-- Summary Cards -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-bold text-slate-500 mb-1">إجمالي الساعات</p>
                     <p class="text-2xl sm:text-3xl font-black text-blue-700"><span id="sum-hours">0</span> <span class="text-sm font-bold text-slate-400">س</span></p>
@@ -221,11 +212,6 @@
                     <p class="text-xs font-bold text-slate-500 mb-1">الأيام المكافئة</p>
                     <p class="text-2xl sm:text-3xl font-black text-amber-600"><span id="sum-days">0</span> <span class="text-sm font-bold text-slate-400">يوم</span></p>
                     <p id="sum-days-sub" class="text-xs text-slate-400 mt-1">محسوبة على 8 س/يوم</p>
-                </div>
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-bold text-slate-500 mb-1">إجمالي المستحقات</p>
-                    <p class="text-2xl sm:text-3xl font-black text-emerald-700"><span id="sum-salary">0</span> <span class="text-sm font-bold text-slate-400">ج.م</span></p>
-                    <p id="sum-wage-sub" class="text-xs text-slate-400 mt-1">اليومية: 0 ج.م</p>
                 </div>
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-bold text-slate-500 mb-1">عدد سجلات الحضور</p>
@@ -250,7 +236,6 @@
                                 <th class="p-3 sm:p-4">انصراف</th>
                                 <th class="p-3 sm:p-4">الساعات</th>
                                 <th class="p-3 sm:p-4">مكافئ اليوم</th>
-                                <th class="p-3 sm:p-4">المبلغ</th>
                                 <th class="p-3 sm:p-4 text-center no-print">حذف</th>
                             </tr>
                         </thead>
@@ -270,6 +255,7 @@
                 <div>
                     <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">صلاحية الإدارة</span>
                     <h2 class="text-2xl font-black mt-1">ملخص رواتب وساعات جميع العمال</h2>
+                    <p class="text-xs text-slate-400 mt-1">اضغط "تفاصيل" عند أي عامل عشان تشوف حساب راتبه يوم بيوم.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <input id="admin-month-filter" type="month" onchange="renderAdminDashboard()" class="p-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm font-bold outline-none">
@@ -313,6 +299,7 @@
                                 <th class="p-4">إجمالي الساعات</th>
                                 <th class="p-4">الأيام المكافئة</th>
                                 <th class="p-4">المستحق الشهري</th>
+                                <th class="p-4 text-center">إجراءات</th>
                             </tr>
                         </thead>
                         <tbody id="admin-tbody" class="divide-y divide-slate-100"></tbody>
@@ -328,24 +315,25 @@
     </footer>
 
     <!-- MODALS -->
-    <!-- Settings Modal -->
-    <div id="modal-settings" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+    <!-- Admin: Edit Worker Wage Modal -->
+    <div id="modal-admin-worker" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 fade-in">
-            <h3 class="text-lg font-black text-navy-900 mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-gear text-amber-500"></i> تعديل اليومية وساعات العمل
+            <h3 class="text-lg font-black text-navy-900 mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-sack-dollar text-amber-500"></i> يومية وساعات: <span id="aw-name"></span>
             </h3>
-            <form onsubmit="saveWorkerSettings(event)" class="space-y-4">
+            <p class="text-xs text-slate-500 mb-4">التعديل ده بيتحسب على كل ساعات الشهر المختار والشهور التانية.</p>
+            <form onsubmit="saveAdminWorker(event)" class="space-y-4">
                 <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1">اليومية الجديدة (ج.م)</label>
-                    <input id="set-wage" type="number" min="1" step="1" required class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">اليومية (ج.م)</label>
+                    <input id="aw-wage" type="number" min="0" step="1" required class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-1">عدد ساعات اليومية الأساسية</label>
-                    <input id="set-hours" type="number" min="1" max="24" step="0.5" required class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
+                    <input id="aw-hours" type="number" min="1" max="24" step="0.5" required class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
                 </div>
                 <div class="flex gap-2 pt-2">
-                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-900 font-bold">حفظ التغييرات</button>
-                    <button type="button" onclick="closeModal('modal-settings')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">إلغاء</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-900 font-bold">حفظ</button>
+                    <button type="button" onclick="closeModal('modal-admin-worker')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">إلغاء</button>
                 </div>
             </form>
         </div>
@@ -463,10 +451,13 @@
         }
 
         // Helper: YYYY-MM-DD with day offset
+        function localDateStr(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
         function getCurrentDateOffset(offsetDays = 0) {
             const d = new Date();
             d.setDate(d.getDate() + offsetDays);
-            return d.toISOString().split('T')[0];
+            return localDateStr(d);
         }
 
         // Helper: YYYY-MM
@@ -476,10 +467,19 @@
             return `${d.getFullYear()}-${m}`;
         }
 
-        // Helper: Format Time HH:MM from Date
+        // Helper: Format Time HH:MM (24h) from Date -- used for storage & sorting
         function formatTimeHHMM(date) {
             return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
         }
+
+        // Helper: "15:30" -> "3:30 م"  (نظام 12 ساعة للعرض فقط)
+        function to12(hhmm) {
+            if (!hhmm) return '';
+            const [h, m] = String(hhmm).split(':').map(Number);
+            const period = h >= 12 ? 'م' : 'ص';
+            return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${period}`;
+        }
+        function date12(date) { return to12(formatTimeHHMM(date)); }
 
         // --- Initialize App & Firebase Auth ---
         async function initApp() {
@@ -568,7 +568,7 @@
                 const clockEl = document.getElementById('live-clock');
                 const dateEl = document.getElementById('live-date');
                 if (clockEl) {
-                    clockEl.textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+                    clockEl.textContent = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} ${now.getHours() >= 12 ? 'م' : 'ص'}`;
                 }
                 if (dateEl) {
                     dateEl.textContent = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
@@ -647,7 +647,7 @@
 
             const name = document.getElementById('reg-name').value.trim();
             const password = await sha(document.getElementById('reg-password').value);
-            const dailyWage = parseFloat(document.getElementById('reg-wage').value);
+            const dailyWage = 0; // المدير هو اللي بيحدد اليومية
             const standardHours = parseFloat(document.getElementById('reg-hours').value);
             const newId = 'w_' + Date.now();
 
@@ -733,7 +733,7 @@
 
             if (worker.activeCheckIn) {
                 const start = new Date(worker.activeCheckIn);
-                const startTime = formatTimeHHMM(start);
+                const startTime = date12(start);
                 badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-2 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> حاضر الآن — سجلت دخول الساعة ${startTime}`;
                 btnIn.disabled = true;
@@ -757,18 +757,14 @@
             let totalHours = 0;
             monthLogs.forEach(l => totalHours += Number(l.hours || 0));
             const totalDays = totalHours / worker.standardHours;
-            const totalSalary = totalDays * worker.dailyWage;
 
             document.getElementById('sum-hours').textContent = totalHours.toFixed(2).replace(/\.00$/, '');
             document.getElementById('sum-days').textContent = totalDays.toFixed(2).replace(/\.00$/, '');
             document.getElementById('sum-days-sub').textContent = `محسوبة على ${worker.standardHours} س/يوم`;
-            document.getElementById('sum-salary').textContent = Math.round(totalSalary).toLocaleString('en-US');
-            document.getElementById('sum-wage-sub').textContent = `اليومية: ${worker.dailyWage} ج.م`;
             document.getElementById('sum-records').textContent = monthLogs.length;
 
             document.getElementById('print-worker-name').textContent = worker.name;
             document.getElementById('print-month-label').textContent = monthFilter;
-            document.getElementById('print-wage').textContent = worker.dailyWage;
             document.getElementById('print-std-hours').textContent = worker.standardHours;
 
             const tbody = document.getElementById('attendance-tbody');
@@ -781,16 +777,14 @@
                 emptyMsg.classList.add('hidden');
                 monthLogs.forEach(log => {
                     const dayEq = log.hours / worker.standardHours;
-                    const earned = dayEq * worker.dailyWage;
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50 transition';
                     tr.innerHTML = `
                         <td class="p-3 sm:p-4 font-bold text-navy-900 whitespace-nowrap">${log.date}</td>
-                        <td class="p-3 sm:p-4 text-emerald-700 font-semibold whitespace-nowrap">${log.checkIn}</td>
-                        <td class="p-3 sm:p-4 text-rose-700 font-semibold whitespace-nowrap">${log.checkOut}</td>
+                        <td class="p-3 sm:p-4 text-emerald-700 font-semibold whitespace-nowrap">${to12(log.checkIn)}</td>
+                        <td class="p-3 sm:p-4 text-rose-700 font-semibold whitespace-nowrap">${to12(log.checkOut)}</td>
                         <td class="p-3 sm:p-4 font-bold text-blue-700 whitespace-nowrap">${Number(log.hours).toFixed(2).replace(/\.00$/, '')} س</td>
                         <td class="p-3 sm:p-4 font-bold text-amber-600 whitespace-nowrap">${dayEq.toFixed(2)} يوم</td>
-                        <td class="p-3 sm:p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(earned)} ج.م</td>
                         <td class="p-3 sm:p-4 text-center no-print">
                             <button onclick="askDeleteLog('${log.id}')" class="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="حذف السجل">
                                 <i class="fa-solid fa-trash-can"></i>
@@ -813,7 +807,7 @@
                 await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', worker.id), {
                     activeCheckIn: now.toISOString()
                 });
-                showToast(`تم تسجيل حضورك الساعة ${formatTimeHHMM(now)} أونلاين. بالتوفيق!`, 'success');
+                showToast(`تم تسجيل حضورك الساعة ${date12(now)} أونلاين. بالتوفيق!`, 'success');
             } catch (err) {
                 console.error("Check-in error:", err);
                 showToast('فشل تسجيل الحضور، تأكد من الإنترنت.', 'error');
@@ -833,7 +827,7 @@
             const logId = 'l_' + Date.now();
             const logData = {
                 workerId: worker.id,
-                date: start.toISOString().split('T')[0],
+                date: localDateStr(start),
                 checkIn: formatTimeHHMM(start),
                 checkOut: formatTimeHHMM(end),
                 hours: Number(diffHours.toFixed(2)),
@@ -856,35 +850,6 @@
         // --- Modals ---
         function closeModal(id) {
             document.getElementById(id).classList.add('hidden');
-        }
-
-        function openSettingsModal() {
-            const worker = getCurrentWorker();
-            if (!worker) return;
-            document.getElementById('set-wage').value = worker.dailyWage;
-            document.getElementById('set-hours').value = worker.standardHours;
-            document.getElementById('modal-settings').classList.remove('hidden');
-        }
-
-        async function saveWorkerSettings(e) {
-            e.preventDefault();
-            const worker = getCurrentWorker();
-            if (!worker || !currentUser) return;
-            const dailyWage = parseFloat(document.getElementById('set-wage').value);
-            const standardHours = parseFloat(document.getElementById('set-hours').value);
-
-            try {
-                setSyncStatus('syncing', 'جاري الحفظ...');
-                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', worker.id), {
-                    dailyWage,
-                    standardHours
-                });
-                closeModal('modal-settings');
-                showToast('تم تحديث اليومية وعدد الساعات أونلاين.', 'success');
-            } catch (err) {
-                console.error("Settings update error:", err);
-                showToast('حدث خطأ أثناء التحديث.', 'error');
-            }
         }
 
         function openManualEntryModal() {
@@ -998,6 +963,7 @@
 
         function closeAdminView() {
             adminUnlocked = false;
+            expandedWorkers.clear();
             document.getElementById('view-admin').classList.add('hidden');
             if (state.currentWorkerId) {
                 showDashboard();
@@ -1007,6 +973,42 @@
             }
         }
 
+        const expandedWorkers = new Set();
+        let editingWorkerId = null;
+
+        function toggleWorkerDetails(id) {
+            expandedWorkers.has(id) ? expandedWorkers.delete(id) : expandedWorkers.add(id);
+            renderAdminDashboard();
+        }
+
+        function openAdminWorkerEdit(id) {
+            const w = state.workers.find(x => x.id === id);
+            if (!w || !adminUnlocked) return;
+            editingWorkerId = id;
+            document.getElementById('aw-name').textContent = w.name;
+            document.getElementById('aw-wage').value = w.dailyWage || 0;
+            document.getElementById('aw-hours').value = w.standardHours || 8;
+            document.getElementById('modal-admin-worker').classList.remove('hidden');
+        }
+
+        async function saveAdminWorker(e) {
+            e.preventDefault();
+            if (!adminUnlocked || !editingWorkerId || !currentUser) return;
+            const dailyWage = parseFloat(document.getElementById('aw-wage').value);
+            const standardHours = parseFloat(document.getElementById('aw-hours').value);
+            try {
+                setSyncStatus('syncing', 'جاري الحفظ...');
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', editingWorkerId), { dailyWage, standardHours });
+                closeModal('modal-admin-worker');
+                showToast('تم تحديث اليومية والساعات.', 'success');
+            } catch (err) {
+                console.error('Admin worker update error:', err);
+                showToast('حدث خطأ أثناء التحديث.', 'error');
+            }
+        }
+
+        const fmtNum = n => Number(n).toFixed(2).replace(/\.00$/, '');
+
         function renderAdminDashboard() {
             const m = document.getElementById('admin-month-filter').value, today = getCurrentDateOffset(0);
             const tbody = document.getElementById('admin-tbody');
@@ -1014,15 +1016,39 @@
             let total = 0; const feed = [];
             state.workers.forEach(w => {
                 const mine = state.logs.filter(l => l.workerId === w.id);
-                const hours = mine.filter(l => l.date.startsWith(m)).reduce((a, l) => a + Number(l.hours || 0), 0);
-                const days = hours / w.standardHours, salary = days * w.dailyWage;
+                const monthLogs = mine.filter(l => l.date.startsWith(m)).sort((a, b) => a.date.localeCompare(b.date) || String(a.checkIn).localeCompare(String(b.checkIn)));
+                const hours = monthLogs.reduce((a, l) => a + Number(l.hours || 0), 0);
+                const stdH = Number(w.standardHours) || 8, wage = Number(w.dailyWage) || 0;
+                const days = hours / stdH, salary = days * wage;
                 total += salary;
-                mine.filter(l => l.date === today).forEach(l => feed.push({ t: l.checkOut, c: 'text-rose-700', text: esc(w.name) + ' — انصرف الساعة ' + esc(l.checkOut) + ' (دخل ' + esc(l.checkIn) + '، ' + Number(l.hours).toFixed(2) + ' س)' }));
-                if (w.activeCheckIn) { const t = formatTimeHHMM(new Date(w.activeCheckIn)); feed.push({ t, c: 'text-emerald-700', text: esc(w.name) + ' — حاضر الآن منذ ' + t }); }
+
+                mine.filter(l => l.date === today).forEach(l => feed.push({ t: l.checkOut, c: 'text-rose-700', text: esc(w.name) + ' — انصرف الساعة ' + esc(to12(l.checkOut)) + ' (دخل ' + esc(to12(l.checkIn)) + '، ' + Number(l.hours).toFixed(2) + ' س)' }));
+                if (w.activeCheckIn) { const d = new Date(w.activeCheckIn); feed.push({ t: formatTimeHHMM(d), c: 'text-emerald-700', text: esc(w.name) + ' — حاضر الآن منذ ' + date12(d) }); }
+
                 const st = w.activeCheckIn ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">حاضر الآن</span>' : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">غير متواجد</span>';
+                const wageCell = wage > 0 ? `${wage} ج.م` : '<span class="text-rose-600 font-bold text-xs">لم تُحدد</span>';
+                const open = expandedWorkers.has(w.id);
+
                 const tr = document.createElement('tr'); tr.className = 'hover:bg-slate-50 transition';
-                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}</td><td class="p-4">${st}</td><td class="p-4 font-semibold">${w.dailyWage} ج.م</td><td class="p-4 font-semibold">${w.standardHours} س</td><td class="p-4 font-bold text-blue-700">${hours.toFixed(2).replace(/\.00$/, '')} س</td><td class="p-4 font-bold text-amber-600">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700">${Math.round(salary).toLocaleString('en-US')} ج.م</td>`;
+                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button></td>`;
                 tbody.appendChild(tr);
+
+                if (open) {
+                    const rows = monthLogs.map(l => {
+                        const dEq = Number(l.hours || 0) / stdH;
+                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td></tr>`;
+                    }).join('');
+                    const dr = document.createElement('tr');
+                    dr.innerHTML = `<td colspan="8" class="p-4 bg-slate-50">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-3 text-sm leading-relaxed">
+                            <p class="font-extrabold text-emerald-800 mb-1">حساب راتب ${esc(w.name)} — شهر ${esc(m)}</p>
+                            <p class="font-bold text-slate-700">${fmtNum(hours)} ساعة ÷ ${stdH} ساعة/يوم = <span class="text-amber-600">${days.toFixed(2)} يوم</span> × ${wage} ج.م = <span class="text-emerald-700 text-base">${Math.round(salary).toLocaleString('en-US')} ج.م</span></p>
+                            <p class="text-xs text-slate-500 mt-1">عدد أيام الحضور المسجلة: ${monthLogs.length} يوم${monthLogs.length ? ' — متوسط ' + fmtNum(hours / monthLogs.length) + ' ساعة في اليوم' : ''}</p>
+                        </div>
+                        ${monthLogs.length ? `<div class="overflow-x-auto"><table class="w-full text-right text-xs sm:text-sm"><thead class="text-slate-500"><tr><th class="p-2">التاريخ</th><th class="p-2">دخول</th><th class="p-2">انصراف</th><th class="p-2">الساعات</th><th class="p-2">مكافئ اليوم</th><th class="p-2">المبلغ</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-slate-400 text-center text-sm">لا توجد سجلات لهذا الشهر.</p>'}
+                    </td>`;
+                    tbody.appendChild(dr);
+                }
             });
             feed.sort((a, b) => b.t.localeCompare(a.t));
             document.getElementById('admin-feed').innerHTML = feed.length ? feed.map(f => `<div class="p-3 font-semibold ${f.c}">${f.text}</div>`).join('') : '<div class="p-4 text-slate-400 text-center">لا توجد حركة اليوم بعد.</div>';
@@ -1038,8 +1064,6 @@
         window.handleCheckIn = handleCheckIn;
         window.handleCheckOut = handleCheckOut;
         window.closeModal = closeModal;
-        window.openSettingsModal = openSettingsModal;
-        window.saveWorkerSettings = saveWorkerSettings;
         window.openManualEntryModal = openManualEntryModal;
         window.saveManualEntry = saveManualEntry;
         window.askDeleteLog = askDeleteLog;
@@ -1049,6 +1073,9 @@
         window.changeAdminPin = changeAdminPin;
         window.closeAdminView = closeAdminView;
         window.renderAdminDashboard = renderAdminDashboard;
+        window.toggleWorkerDetails = toggleWorkerDetails;
+        window.openAdminWorkerEdit = openAdminWorkerEdit;
+        window.saveAdminWorker = saveAdminWorker;
     </script>
 </body>
 </html>
