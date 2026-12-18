@@ -480,6 +480,46 @@
         }
         function date12(date) { return to12(formatTimeHHMM(date)); }
 
+        // --- موقع الورشة (من رابط جوجل ماب) ---
+        const WORKPLACE = { lat: 29.253825, lng: 30.8960062, radius: 100 }; // النطاق بالمتر
+
+        function distM(lat1, lng1, lat2, lng2) {
+            const R = 6371000, rad = x => x * Math.PI / 180;
+            const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+            return 2 * R * Math.asin(Math.sqrt(a));
+        }
+
+        // يرجّع {s:'in'|'out'|'unknown', d: المسافة بالمتر, acc: دقة الـGPS, t: الوقت}
+        function getLoc() {
+            return new Promise(resolve => {
+                const t = new Date().toISOString();
+                if (!navigator.geolocation) return resolve({ s: 'unknown', t });
+                navigator.geolocation.getCurrentPosition(p => {
+                    const d = Math.round(distM(p.coords.latitude, p.coords.longitude, WORKPLACE.lat, WORKPLACE.lng));
+                    const acc = Math.round(p.coords.accuracy || 0);
+                    const effective = Math.max(0, d - Math.min(acc, 50)); // سماحية بسيطة لدقة الـGPS
+                    resolve({ s: effective <= WORKPLACE.radius ? 'in' : 'out', d, acc, t });
+                }, () => resolve({ s: 'unknown', t }), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+            });
+        }
+
+        const fmtDist = d => d >= 1000 ? (d / 1000).toFixed(1) + ' كم' : d + ' م';
+        function locText(loc) {
+            if (!loc || !loc.s) return '';
+            if (loc.s === 'in') return '✓ في الورشة';
+            if (loc.s === 'out') return '⚠ خارج الورشة (' + fmtDist(loc.d) + ')';
+            return 'الموقع غير معروف';
+        }
+        function locBadge(loc, manual) {
+            if (manual) return '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-bold whitespace-nowrap">إدخال يدوي</span>';
+            if (!loc || !loc.s) return '<span class="text-slate-300 text-xs">—</span>';
+            const cls = loc.s === 'in' ? 'bg-emerald-100 text-emerald-700' : loc.s === 'out' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500';
+            const when = loc.t ? ' <span class="font-normal opacity-70">(' + to12(formatTimeHHMM(new Date(loc.t))) + ')</span>' : '';
+            return `<span class="px-2 py-0.5 rounded-full ${cls} text-xs font-bold whitespace-nowrap">${esc(locText(loc))}${when}</span>`;
+        }
+        const locSuffix = loc => loc && loc.s ? ' — ' + esc(locText(loc)) : '';
+
         // --- Initialize App & Firebase Auth ---
         async function initApp() {
             const currentMonth = getCurrentMonthStr();
@@ -492,6 +532,7 @@
             if (manDateEl) manDateEl.value = getCurrentDateOffset(0);
 
             startLiveClock();
+            startLocationPing();
 
             if (!firebaseConfig) {
                 setSyncStatus('offline', 'وضع بدون إنترنت');
@@ -794,29 +835,41 @@
         async function handleCheckIn() {
             const worker = getCurrentWorker();
             if (!worker || worker.activeCheckIn || !currentUser) return;
-            
+            const btn = document.getElementById('btn-checkin');
+            btn.disabled = true;
+            showToast('جاري تحديد موقعك...', 'info');
+            const loc = await getLoc();
             const now = new Date();
             try {
                 setSyncStatus('syncing', 'جاري التسجيل...');
                 await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', worker.id), {
-                    activeCheckIn: now.toISOString()
+                    activeCheckIn: now.toISOString(),
+                    activeLoc: loc,
+                    lastLoc: loc
                 });
                 showToast(`تم تسجيل حضورك الساعة ${date12(now)} أونلاين. بالتوفيق!`, 'success');
+                if (loc.s === 'out') showToast('تنبيه: موقعك الحالي خارج الورشة وهيظهر للمدير.', 'error');
+                if (loc.s === 'unknown') showToast('ما قدرناش نحدد موقعك. فعّل الموقع (GPS) وصرّح للمتصفح بالوصول.', 'error');
             } catch (err) {
                 console.error("Check-in error:", err);
                 showToast('فشل تسجيل الحضور، تأكد من الإنترنت.', 'error');
+                btn.disabled = false;
             }
         }
 
         async function handleCheckOut() {
             const worker = getCurrentWorker();
             if (!worker || !worker.activeCheckIn || !currentUser) return;
+            const btn = document.getElementById('btn-checkout');
+            btn.disabled = true;
+            showToast('جاري تحديد موقعك...', 'info');
+            const loc = await getLoc();
 
             const start = new Date(worker.activeCheckIn);
             const end = new Date();
-            
+
             let diffHours = (end - start) / (1000 * 60 * 60);
-            if (diffHours < 0.01) diffHours = 0.01; 
+            if (diffHours < 0.01) diffHours = 0.01;
 
             const logId = 'l_' + Date.now();
             const logData = {
@@ -825,6 +878,8 @@
                 checkIn: formatTimeHHMM(start),
                 checkOut: formatTimeHHMM(end),
                 hours: Number(diffHours.toFixed(2)),
+                inLoc: worker.activeLoc || null,
+                outLoc: loc,
                 createdAt: new Date().toISOString()
             };
 
@@ -832,13 +887,29 @@
                 setSyncStatus('syncing', 'جاري التسجيل...');
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_logs', logId), logData);
                 await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', worker.id), {
-                    activeCheckIn: null
+                    activeCheckIn: null,
+                    activeLoc: null,
+                    lastLoc: null
                 });
                 showToast(`يعطيك العافية! تم تسجيل الانصراف وحساب ${logData.hours} ساعة أونلاين.`, 'info');
             } catch (err) {
                 console.error("Check-out error:", err);
                 showToast('فشل تسجيل الانصراف، تأكد من الإنترنت.', 'error');
+                btn.disabled = false;
             }
+        }
+
+        // تحديث موقع العامل الحاضر كل دقيقتين (طالما الصفحة مفتوحة) عشان المدير يشوف هو موجود دلوقتي ولا لأ
+        function startLocationPing() {
+            setInterval(async () => {
+                const w = getCurrentWorker();
+                if (!w || !w.activeCheckIn || !currentUser || !db) return;
+                if (document.getElementById('view-dashboard').classList.contains('hidden')) return;
+                const loc = await getLoc();
+                try {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'workers', w.id), { lastLoc: loc });
+                } catch (err) { console.error('Location ping error:', err); }
+            }, 120000);
         }
 
         // --- Modals ---
@@ -877,6 +948,7 @@
                     checkIn,
                     checkOut,
                     hours,
+                    manual: true,
                     createdAt: new Date().toISOString()
                 });
                 closeModal('modal-manual');
@@ -1042,21 +1114,21 @@
                 const days = hours / stdH, salary = days * wage;
                 total += salary;
 
-                mine.filter(l => l.date === today).forEach(l => feed.push({ t: l.checkOut, c: 'text-rose-700', text: esc(w.name) + ' — انصرف الساعة ' + esc(to12(l.checkOut)) + ' (دخل ' + esc(to12(l.checkIn)) + '، ' + Number(l.hours).toFixed(2) + ' س)' }));
-                if (w.activeCheckIn) { const d = new Date(w.activeCheckIn); feed.push({ t: formatTimeHHMM(d), c: 'text-emerald-700', text: esc(w.name) + ' — حاضر الآن منذ ' + date12(d) }); }
+                mine.filter(l => l.date === today).forEach(l => feed.push({ t: l.checkOut, c: 'text-rose-700', text: esc(w.name) + ' — انصرف الساعة ' + esc(to12(l.checkOut)) + ' (دخل ' + esc(to12(l.checkIn)) + '، ' + Number(l.hours).toFixed(2) + ' س)' + locSuffix(l.outLoc) }));
+                if (w.activeCheckIn) { const d = new Date(w.activeCheckIn); feed.push({ t: formatTimeHHMM(d), c: 'text-emerald-700', text: esc(w.name) + ' — حاضر الآن منذ ' + date12(d) + locSuffix(w.lastLoc || w.activeLoc) }); }
 
                 const st = w.activeCheckIn ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">حاضر الآن</span>' : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">غير متواجد</span>';
                 const wageCell = wage > 0 ? `${wage} ج.م` : '<span class="text-rose-600 font-bold text-xs">لم تُحدد</span>';
                 const open = expandedWorkers.has(w.id);
 
                 const tr = document.createElement('tr'); tr.className = 'hover:bg-slate-50 transition';
-                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button><button onclick="askDeleteWorker('${w.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold mr-1" title="حذف العامل"><i class="fa-solid fa-trash-can"></i> حذف</button></td>`;
+                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}${w.activeCheckIn ? '<div class="mt-1">' + locBadge(w.lastLoc || w.activeLoc) + '</div>' : ''}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button><button onclick="askDeleteWorker('${w.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold mr-1" title="حذف العامل"><i class="fa-solid fa-trash-can"></i> حذف</button></td>`;
                 tbody.appendChild(tr);
 
                 if (open) {
                     const rows = monthLogs.map(l => {
                         const dEq = Number(l.hours || 0) / stdH;
-                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(dayName(l.date))} ${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td><td class="p-2 text-center"><button onclick="askDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="حذف السجل"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(dayName(l.date))} ${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td><td class="p-2">${locBadge(l.inLoc, l.manual && !l.inLoc)}</td><td class="p-2">${locBadge(l.outLoc, l.manual && !l.outLoc)}</td><td class="p-2 text-center"><button onclick="askDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="حذف السجل"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
                     }).join('');
                     const dr = document.createElement('tr');
                     dr.innerHTML = `<td colspan="8" class="p-4 bg-slate-50">
@@ -1065,8 +1137,8 @@
                             <p class="font-bold text-slate-700">${fmtNum(hours)} ساعة ÷ ${stdH} ساعة/يوم = <span class="text-amber-600">${days.toFixed(2)} يوم</span> × ${wage} ج.م = <span class="text-emerald-700 text-base">${Math.round(salary).toLocaleString('en-US')} ج.م</span></p>
                             <p class="text-xs text-slate-500 mt-1">عدد أيام الحضور المسجلة: ${monthLogs.length} يوم${monthLogs.length ? ' — متوسط ' + fmtNum(hours / monthLogs.length) + ' ساعة في اليوم' : ''}</p>
                         </div>
-                        ${w.activeCheckIn ? `<div class="bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-xl p-3 mb-3 text-sm font-bold">حاضر الآن: دخل يوم ${esc(dayName(localDateStr(new Date(w.activeCheckIn))))} ${esc(localDateStr(new Date(w.activeCheckIn)))} الساعة ${esc(date12(new Date(w.activeCheckIn)))}</div>` : ''}
-                        ${monthLogs.length ? `<div class="overflow-x-auto"><table class="w-full text-right text-xs sm:text-sm"><thead class="text-slate-500"><tr><th class="p-2">التاريخ</th><th class="p-2">دخول</th><th class="p-2">انصراف</th><th class="p-2">الساعات</th><th class="p-2">مكافئ اليوم</th><th class="p-2">المبلغ</th><th class="p-2 text-center">حذف</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-slate-400 text-center text-sm">لا توجد سجلات لهذا الشهر.</p>'}
+                        ${w.activeCheckIn ? `<div class="bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-xl p-3 mb-3 text-sm font-bold">حاضر الآن: دخل يوم ${esc(dayName(localDateStr(new Date(w.activeCheckIn))))} ${esc(localDateStr(new Date(w.activeCheckIn)))} الساعة ${esc(date12(new Date(w.activeCheckIn)))}${(w.lastLoc || w.activeLoc) ? ' — ' + esc(locText(w.lastLoc || w.activeLoc)) + (((w.lastLoc || w.activeLoc).t) ? ' (آخر تحديث للموقع ' + esc(date12(new Date((w.lastLoc || w.activeLoc).t))) + ')' : '') : ''}</div>` : ''}
+                        ${monthLogs.length ? `<div class="overflow-x-auto"><table class="w-full text-right text-xs sm:text-sm"><thead class="text-slate-500"><tr><th class="p-2">التاريخ</th><th class="p-2">دخول</th><th class="p-2">انصراف</th><th class="p-2">الساعات</th><th class="p-2">مكافئ اليوم</th><th class="p-2">المبلغ</th><th class="p-2">موقع الدخول</th><th class="p-2">موقع الانصراف</th><th class="p-2 text-center">حذف</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-slate-400 text-center text-sm">لا توجد سجلات لهذا الشهر.</p>'}
                     </td>`;
                     tbody.appendChild(dr);
                 }
