@@ -3,6 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="فكرة جديدة">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
     <title>فكرة جديدة - ورشة ألومنتال</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1170,6 +1178,30 @@
         window.openAdminWorkerEdit = openAdminWorkerEdit;
         window.saveAdminWorker = saveAdminWorker;
         window.askDeleteWorker = askDeleteWorker;
+    </script>
+    <!-- PWA: تسجيل الـ Service Worker + زر التثبيت -->
+    <button id="install-btn" class="no-print" style="display:none;position:fixed;bottom:16px;right:16px;z-index:60;background:#f59e0b;color:#0f172a;font-weight:800;padding:12px 18px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);border:none;font-family:Cairo,sans-serif;">
+        📲 ثبّت التطبيق على الشاشة
+    </button>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+        }
+        let deferredPrompt = null;
+        const installBtn = document.getElementById('install-btn');
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.style.display = 'block';
+        });
+        installBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            installBtn.style.display = 'none';
+        });
+        window.addEventListener('appinstalled', () => { installBtn.style.display = 'none'; });
     </script>
 </body>
 </html>
