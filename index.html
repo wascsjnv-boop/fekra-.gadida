@@ -3,14 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <!-- PWA -->
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="فكرة جديدة">
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="icon" type="image/png" href="icon-192.png">
     <title>فكرة جديدة - ورشة ألومنتال</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -318,10 +310,7 @@
 
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
-        <a href="post.html" class="inline-block mb-3 px-5 py-2.5 rounded-xl bg-amber-500 text-slate-900 font-extrabold text-sm">
-            <i class="fa-solid fa-bullhorn"></i> إعلان فكرة جديدة وتواصل معنا
-        </a>
-        <div>© ورشة فكرة جديدة للألومنتال — نظام إدارة الحضور والانصراف السحابي</div>
+        © ورشة فكرة جديدة للألومنتال — نظام إدارة الحضور والانصراف السحابي
     </footer>
 
     <!-- MODALS -->
@@ -505,14 +494,51 @@
         function getLoc() {
             return new Promise(resolve => {
                 const t = new Date().toISOString();
-                if (!navigator.geolocation) return resolve({ s: 'unknown', t });
+                if (!navigator.geolocation) return resolve({ s: 'unknown', t, err: 0 });
                 navigator.geolocation.getCurrentPosition(p => {
                     const d = Math.round(distM(p.coords.latitude, p.coords.longitude, WORKPLACE.lat, WORKPLACE.lng));
                     const acc = Math.round(p.coords.accuracy || 0);
                     const effective = Math.max(0, d - Math.min(acc, 50)); // سماحية بسيطة لدقة الـGPS
                     resolve({ s: effective <= WORKPLACE.radius ? 'in' : 'out', d, acc, t });
-                }, () => resolve({ s: 'unknown', t }), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+                }, e => resolve({ s: 'unknown', t, err: e && e.code || 0 }), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
             });
+        }
+
+        // نافذة تطلب من العامل تفعيل الموقع. بترجّع true لو ضغط "حاول تاني" و false لو لغى
+        function askEnableLocation(err) {
+            return new Promise(resolve => {
+                const old = document.getElementById('loc-required-modal');
+                if (old) old.remove();
+                const denied = err === 1;
+                const msg = denied
+                    ? 'المتصفح مانع الوصول للموقع. اضغط على أيقونة القفل 🔒 جنب عنوان الموقع، واختار «الموقع» ثم «السماح»، وبعدين اضغط «حاول تاني».'
+                    : (err === 3
+                        ? 'الموقع أخد وقت طويل ومارضيش يتحدد. اتأكد إن الـGPS شغال وإنك في مكان مفتوح، وبعدين اضغط «حاول تاني».'
+                        : 'لازم تفعّل الموقع (GPS) في التليفون وتسمح للمتصفح باستخدامه، وبعدين اضغط «حاول تاني».');
+                const m = document.createElement('div');
+                m.id = 'loc-required-modal';
+                m.className = 'fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4';
+                m.innerHTML = '<div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center fade-in">' +
+                    '<div class="w-16 h-16 mx-auto mb-3 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-3xl"><i class="fa-solid fa-location-crosshairs"></i></div>' +
+                    '<h3 class="text-lg font-extrabold text-navy-900 mb-2">لازم تفعّل الموقع</h3>' +
+                    '<p class="text-sm text-slate-600 font-semibold leading-relaxed mb-5">' + msg + '</p>' +
+                    '<div class="flex gap-2"><button id="loc-retry" class="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold">حاول تاني</button>' +
+                    '<button id="loc-cancel" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">إلغاء</button></div></div>';
+                document.body.appendChild(m);
+                m.querySelector('#loc-retry').onclick = () => { m.remove(); resolve(true); };
+                m.querySelector('#loc-cancel').onclick = () => { m.remove(); resolve(false); };
+            });
+        }
+
+        // يطلب الموقع في كل مرة، ولو مش متفعّل يفضل يطلب من العامل يفعّله. بترجّع null لو العامل لغى
+        async function requireLoc() {
+            while (true) {
+                showToast('جاري تحديد موقعك...', 'info');
+                const loc = await getLoc();
+                if (loc.s !== 'unknown') return loc;
+                const retry = await askEnableLocation(loc.err);
+                if (!retry) return null;
+            }
         }
 
         const fmtDist = d => d >= 1000 ? (d / 1000).toFixed(1) + ' كم' : d + ' م';
@@ -848,8 +874,13 @@
             if (!worker || worker.activeCheckIn || !currentUser) return;
             const btn = document.getElementById('btn-checkin');
             btn.disabled = true;
-            showToast('جاري تحديد موقعك...', 'info');
-            const loc = await getLoc();
+            const loc = await requireLoc();
+            if (!loc) { btn.disabled = false; showToast('لم يتم تسجيل الحضور لأن الموقع غير مفعّل.', 'error'); return; }
+            if (loc.s !== 'in') {
+                btn.disabled = false;
+                showToast('لا يمكن تسجيل الحضور إلا وأنت داخل الورشة (أنت بعيد ' + fmtDist(loc.d) + ').', 'error');
+                return;
+            }
             const now = new Date();
             try {
                 setSyncStatus('syncing', 'جاري التسجيل...');
@@ -859,8 +890,6 @@
                     lastLoc: loc
                 });
                 showToast(`تم تسجيل حضورك الساعة ${date12(now)} أونلاين. بالتوفيق!`, 'success');
-                if (loc.s === 'out') showToast('تنبيه: موقعك الحالي خارج الورشة وهيظهر للمدير.', 'error');
-                if (loc.s === 'unknown') showToast('ما قدرناش نحدد موقعك. فعّل الموقع (GPS) وصرّح للمتصفح بالوصول.', 'error');
             } catch (err) {
                 console.error("Check-in error:", err);
                 showToast('فشل تسجيل الحضور، تأكد من الإنترنت.', 'error');
@@ -873,8 +902,8 @@
             if (!worker || !worker.activeCheckIn || !currentUser) return;
             const btn = document.getElementById('btn-checkout');
             btn.disabled = true;
-            showToast('جاري تحديد موقعك...', 'info');
-            const loc = await getLoc();
+            const loc = await requireLoc();
+            if (!loc) { btn.disabled = false; showToast('لم يتم تسجيل الانصراف لأن الموقع غير مفعّل.', 'error'); return; }
 
             const start = new Date(worker.activeCheckIn);
             const end = new Date();
@@ -1181,30 +1210,6 @@
         window.openAdminWorkerEdit = openAdminWorkerEdit;
         window.saveAdminWorker = saveAdminWorker;
         window.askDeleteWorker = askDeleteWorker;
-    </script>
-    <!-- PWA: تسجيل الـ Service Worker + زر التثبيت -->
-    <button id="install-btn" class="no-print" style="display:none;position:fixed;bottom:16px;right:16px;z-index:60;background:#f59e0b;color:#0f172a;font-weight:800;padding:12px 18px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);border:none;font-family:Cairo,sans-serif;">
-        📲 ثبّت التطبيق على الشاشة
-    </button>
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-        }
-        let deferredPrompt = null;
-        const installBtn = document.getElementById('install-btn');
-        window.addEventListener('beforeinstallprompt', e => {
-            e.preventDefault();
-            deferredPrompt = e;
-            installBtn.style.display = 'block';
-        });
-        installBtn.addEventListener('click', async () => {
-            if (!deferredPrompt) return;
-            deferredPrompt.prompt();
-            await deferredPrompt.userChoice;
-            deferredPrompt = null;
-            installBtn.style.display = 'none';
-        });
-        window.addEventListener('appinstalled', () => { installBtn.style.display = 'none'; });
     </script>
 </body>
 </html>
