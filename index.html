@@ -210,7 +210,7 @@
                 </div>
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-bold text-slate-500 mb-1">الأيام المكافئة</p>
-                    <p class="text-2xl sm:text-3xl font-black text-amber-600"><span id="sum-days">0</span> <span class="text-sm font-bold text-slate-400">يوم</span></p>
+                    <p class="text-2xl sm:text-3xl font-black text-amber-600"><span id="sum-days">0</span></p>
                     <p id="sum-days-sub" class="text-xs text-slate-400 mt-1">محسوبة على 8 س/يوم</p>
                 </div>
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
@@ -836,7 +836,7 @@
             const totalDays = totalHours / worker.standardHours;
 
             document.getElementById('sum-hours').textContent = totalHours.toFixed(2).replace(/\.00$/, '');
-            document.getElementById('sum-days').textContent = totalDays.toFixed(2).replace(/\.00$/, '');
+            document.getElementById('sum-days').textContent = fmtDays(totalDays);
             document.getElementById('sum-days-sub').textContent = `محسوبة على ${worker.standardHours} س/يوم`;
             document.getElementById('sum-records').textContent = monthLogs.length;
 
@@ -861,7 +861,7 @@
                         <td class="p-3 sm:p-4 text-emerald-700 font-semibold whitespace-nowrap">${to12(log.checkIn)}</td>
                         <td class="p-3 sm:p-4 text-rose-700 font-semibold whitespace-nowrap">${to12(log.checkOut)}</td>
                         <td class="p-3 sm:p-4 font-bold text-blue-700 whitespace-nowrap">${Number(log.hours).toFixed(2).replace(/\.00$/, '')} س</td>
-                        <td class="p-3 sm:p-4 font-bold text-amber-600 whitespace-nowrap">${dayEq.toFixed(2)} يوم</td>
+                        <td class="p-3 sm:p-4 font-bold text-amber-600 whitespace-nowrap">${fmtDays(dayEq)}</td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -1139,6 +1139,15 @@
         }
 
         const fmtNum = n => Number(n).toFixed(2).replace(/\.00$/, '');
+        // الأيام بصيغة عربية: يوم / يومين / 3 أيام / 11 يوم / يومين ونصف
+        const fmtDays = n => {
+            n = Math.round((Number(n) || 0) * 100) / 100;
+            const whole = Math.floor(n + 1e-9), frac = Math.round((n - whole) * 100) / 100;
+            const wt = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : (k >= 3 && k <= 10) ? k + ' أيام' : k + ' يوم';
+            if (frac === 0) return wt(whole);
+            if (frac === 0.5) return whole === 0 ? 'نصف يوم' : wt(whole) + ' ونصف';
+            return fmtNum(n) + ' يوم';
+        };
         const dayName = ds => new Date(ds + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long' });
 
         function renderAdminDashboard() {
@@ -1162,19 +1171,19 @@
                 const open = expandedWorkers.has(w.id);
 
                 const tr = document.createElement('tr'); tr.className = 'hover:bg-slate-50 transition';
-                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}${w.activeCheckIn ? '<div class="mt-1">' + locBadge(w.lastLoc || w.activeLoc) + '</div>' : ''}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س</td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${days.toFixed(2)} يوم</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button><button onclick="askDeleteWorker('${w.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold mr-1" title="حذف العامل"><i class="fa-solid fa-trash-can"></i> حذف</button></td>`;
+                tr.innerHTML = `<td class="p-4 font-extrabold text-navy-900">${esc(w.name)}${w.activeCheckIn ? '<div class="mt-1">' + locBadge(w.lastLoc || w.activeLoc) + '</div>' : ''}</td><td class="p-4">${st}</td><td class="p-4 font-semibold whitespace-nowrap">${wageCell}</td><td class="p-4 font-semibold whitespace-nowrap">${stdH} س</td><td class="p-4 font-bold text-blue-700 whitespace-nowrap">${fmtNum(hours)} س<div class="text-xs text-amber-600 font-extrabold mt-0.5">= ${fmtDays(days)}</div></td><td class="p-4 font-bold text-amber-600 whitespace-nowrap">${fmtDays(days)}</td><td class="p-4 font-extrabold text-emerald-700 whitespace-nowrap">${Math.round(salary).toLocaleString('en-US')} ج.م</td><td class="p-4 whitespace-nowrap text-center"><button onclick="toggleWorkerDetails('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-1">${open ? 'إخفاء' : 'تفاصيل'}</button><button onclick="openAdminWorkerEdit('${w.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold">تعديل اليومية</button><button onclick="askDeleteWorker('${w.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold mr-1" title="حذف العامل"><i class="fa-solid fa-trash-can"></i> حذف</button></td>`;
                 tbody.appendChild(tr);
 
                 if (open) {
                     const rows = monthLogs.map(l => {
                         const dEq = Number(l.hours || 0) / stdH;
-                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(dayName(l.date))} ${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${dEq.toFixed(2)} يوم</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td><td class="p-2">${locBadge(l.inLoc, l.manual && !l.inLoc)}</td><td class="p-2">${locBadge(l.outLoc, l.manual && !l.outLoc)}</td><td class="p-2 text-center"><button onclick="askDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="حذف السجل"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+                        return `<tr class="border-t border-slate-200"><td class="p-2 font-bold whitespace-nowrap">${esc(dayName(l.date))} ${esc(l.date)}</td><td class="p-2 text-emerald-700 whitespace-nowrap">${esc(to12(l.checkIn))}</td><td class="p-2 text-rose-700 whitespace-nowrap">${esc(to12(l.checkOut))}</td><td class="p-2 text-blue-700 font-bold whitespace-nowrap">${fmtNum(l.hours)} س</td><td class="p-2 text-amber-600 font-bold whitespace-nowrap">${fmtDays(dEq)}</td><td class="p-2 text-emerald-700 font-bold whitespace-nowrap">${Math.round(dEq * wage)} ج.م</td><td class="p-2">${locBadge(l.inLoc, l.manual && !l.inLoc)}</td><td class="p-2">${locBadge(l.outLoc, l.manual && !l.outLoc)}</td><td class="p-2 text-center"><button onclick="askDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="حذف السجل"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
                     }).join('');
                     const dr = document.createElement('tr');
                     dr.innerHTML = `<td colspan="8" class="p-4 bg-slate-50">
                         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-3 text-sm leading-relaxed">
                             <p class="font-extrabold text-emerald-800 mb-1">حساب راتب ${esc(w.name)} — شهر ${esc(m)}</p>
-                            <p class="font-bold text-slate-700">${fmtNum(hours)} ساعة ÷ ${stdH} ساعة/يوم = <span class="text-amber-600">${days.toFixed(2)} يوم</span> × ${wage} ج.م = <span class="text-emerald-700 text-base">${Math.round(salary).toLocaleString('en-US')} ج.م</span></p>
+                            <p class="font-bold text-slate-700">${fmtNum(hours)} ساعة ÷ ${stdH} ساعة/يوم = <span class="text-amber-600">${fmtDays(days)}</span> × ${wage} ج.م = <span class="text-emerald-700 text-base">${Math.round(salary).toLocaleString('en-US')} ج.م</span></p>
                             <p class="text-xs text-slate-500 mt-1">عدد أيام الحضور المسجلة: ${monthLogs.length} يوم${monthLogs.length ? ' — متوسط ' + fmtNum(hours / monthLogs.length) + ' ساعة في اليوم' : ''}</p>
                         </div>
                         ${w.activeCheckIn ? `<div class="bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-xl p-3 mb-3 text-sm font-bold">حاضر الآن: دخل يوم ${esc(dayName(localDateStr(new Date(w.activeCheckIn))))} ${esc(localDateStr(new Date(w.activeCheckIn)))} الساعة ${esc(date12(new Date(w.activeCheckIn)))}${(w.lastLoc || w.activeLoc) ? ' — ' + esc(locText(w.lastLoc || w.activeLoc)) + (((w.lastLoc || w.activeLoc).t) ? ' (آخر تحديث للموقع ' + esc(date12(new Date((w.lastLoc || w.activeLoc).t))) + ')' : '') : ''}</div>` : ''}
